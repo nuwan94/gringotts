@@ -1,12 +1,15 @@
 package wiz.gringotts.web;
 
 import java.net.URI;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
@@ -51,17 +54,24 @@ public class ProblemDetailsExceptionHandler extends ResponseEntityExceptionHandl
     return withCorrelationId(problem);
   }
 
+  /**
+   * Every error the superclass handles ends here. Some of them, such as a 404 for an unknown path,
+   * arrive with a body Spring built already, so the correlation ID is added at this point rather
+   * than in {@code createProblemDetail}.
+   */
   @Override
-  protected ProblemDetail createProblemDetail(
+  protected ResponseEntity<Object> handleExceptionInternal(
       Exception ex,
-      HttpStatusCode status,
-      String defaultDetail,
-      String detailMessageCode,
-      Object[] detailMessageArguments,
+      @Nullable Object body,
+      HttpHeaders headers,
+      HttpStatusCode statusCode,
       WebRequest request) {
-    return withCorrelationId(
-        super.createProblemDetail(
-            ex, status, defaultDetail, detailMessageCode, detailMessageArguments, request));
+    ResponseEntity<Object> response =
+        super.handleExceptionInternal(ex, body, headers, statusCode, request);
+    if (response != null && response.getBody() instanceof ProblemDetail problem) {
+      withCorrelationId(problem);
+    }
+    return response;
   }
 
   private static HttpStatus statusFor(DomainException ex) {

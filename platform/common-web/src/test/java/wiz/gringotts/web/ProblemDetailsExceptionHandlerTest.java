@@ -2,6 +2,7 @@ package wiz.gringotts.web;
 
 import static org.hamcrest.Matchers.hasLength;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -85,6 +86,15 @@ class ProblemDetailsExceptionHandlerTest {
                     "The goblins have encountered an unexpected problem. Quote the correlation"
                         + " ID."))
         .andExpect(jsonPath("$.correlationId", hasLength(36)));
+  }
+
+  @Test
+  void springBuiltErrorsCarryCorrelationIdToo() throws Exception {
+    // A 405 arrives with a body Spring already built, like a 404 for an unknown path.
+    mvc.perform(post("/vaults/713").header(CorrelationIdFilter.HEADER, "owl-405"))
+        .andExpect(status().isMethodNotAllowed())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.correlationId").value("owl-405"));
   }
 
   @Test
